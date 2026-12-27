@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KIPM Cafe Menu Review</title>
+<meta name="claude:search" content="A KIPM Cafe menu review page. Customers enter a name, rate item prices as cheap, right or costly, suggest improvements, and can download reviews as a normal PDF document.">
+<style>
+:root{--bg:#f3f7f4;--card:#fff;--ink:#14261f;--muted:#60736a;--line:#c6d6cd;--ac:#0f6b4b;--ac2:#e8f5ef;--on:#fff;--danger:#b42318}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a16;--card:#172620;--ink:#e6f1eb;--line:#31483d;--ac:#5fd0a2;--on:#08130f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a16;--card:#172620;--ink:#e6f1eb;--line:#31483d;--ac:#5fd0a2;--on:#08130f;color-scheme:dark}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}
+body{margin:0;background:radial-gradient(circle at top right,#dfeee6 0,transparent 320px),var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 16px 40px}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand h1{font-size:1.7rem;line-height:1.15;margin:0 0 5px}
+.brand p{color:var(--muted);margin:0;font-size:.92rem}
+.icon-btn{width:44px!important;height:44px;padding:0!important;border-radius:50%!important;font-size:1.1rem}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(20,38,31,.06)}
+h1{font-size:1.6rem;margin:4px 0 12px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+input,select,textarea{width:100%}
+button{transition:transform .12s,background .12s}
+button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(15,107,75,.25);outline-offset:2px}
+label{display:block;margin:14px 0 4px;font-weight:600}
+button{cursor:pointer}
+button.on,.go{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:16px}
+.tabs button{border:0;background:transparent;border-radius:8px}
+.tabs button.on{background:var(--ac);color:var(--on)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row>span{flex:1 1 220px}
+.row div{display:flex;gap:5px}
+.row div button{padding:5px 9px;font-size:.82rem}
+.go{width:100%;margin-top:16px;font-weight:700;padding:12px}
+.status{min-height:24px;margin:10px 0 0;color:var(--muted)}
+#err{color:var(--danger)}
+.scroll{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;background:var(--card);font-size:.85rem;min-width:760px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;min-width:90px}
+th{background:var(--ac);color:var(--on)}
+[hidden]{display:none}
+@media(max-width:520px){main{padding:14px 10px 30px}.brand h1{font-size:1.35rem}.panel{padding:14px}.row{align-items:flex-start}.row div{width:100%}.row div button{flex:1}}
+</style>
+</head>
+<body>
+<main>
+<header class="topbar">
+<div class="brand"><h1>KIPM Cafe</h1><p>Hamare menu pe aapki raay</p></div>
+<button id="theme" class="icon-btn" type="button" aria-label="Theme badlein" title="Theme badlein">☾</button>
+</header>
+<div class="tabs"><button id="t1" class="on" type="button">Review dein</button><button id="t2" type="button">Admin</button></div>
+<div class="panel">
+<section id="lock" hidden>
+<label for="pin">Admin PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off">
+<button class="go" id="open">Reviews kholein</button>
+<p id="err" class="status" role="status"></p>
+</section>
+<section id="form">
+<label for="nm">Aapka naam</label><input id="nm" maxlength="40">
+<label for="cat">Jo khaya, uski category chunein aur rate batayein</label><select id="cat"></select>
+<div id="items"></div>
+<label>Khana kaisa laga?</label><div id="stars"></div>
+<label for="kami">Kya kami hai?</label><textarea id="kami" rows="3" maxlength="500"></textarea>
+<label for="add">Menu mein kya add karein?</label><textarea id="add" rows="3" maxlength="500"></textarea>
+<button class="go" id="send">Review bhejein</button>
+<p id="msg" class="status" role="status"></p>
+</section>
+<section id="list" hidden>
+<p id="sum"></p>
+<div class="scroll"><table id="tb"></table></div>
+<button class="go" id="dl">Normal PDF download karein</button>
+<p id="where" class="status"></p>
+</section>
+</div>
+</main>
+<script>
+const M={},put=(c,s)=>M[c]=(M[c]||[]).concat(s.split(';').map(x=>x.split(':')));
+[['Veg',89,99],['Chicken',139,149],['Paneer',119,139],['Egg',119,139],['Mushroom',119,139]].forEach(([t,a,b])=>put('Noodles',`${t} Hakka Noodles:${a};${t} Chilli Garlic Noodles:${b};${t} Schezwan Noodles:${b};${t} Spicy Yamin Noodles:${b}`));
+put('Wok Fried Rice','Veg Fried Rice:99;Veg Schezwan Rice:119;Paneer Fried Rice:119;Paneer Schezwan Fried Rice:139;Mushroom Fried Rice:119;Mushroom Schezwan Fried Rice:139;Egg Fried Rice:119;Egg Schezwan Fried Rice:139;Chicken Fried Rice:129;Chicken Schezwan Fried Rice:149;Chicken Egg Fried Rice:139;Chicken Egg Schezwan Rice:159');
+put('Dimsums','Soft Veg Dumplings 6 Pc:79;Veg Kurkure Momo:99;Veg Chilli Momo:99;Veg Afghani Momo:99;Chicken Bliss Momo (Steam):89;Chicken Kurkure Momo:119;Chicken Chilli Momo:119;Chicken Afghani Momo:119');
+put('Veg Starters','Chilli Potato Crunch:99;Honey Chilli Potato:119;Corn Pepper Salt:129');
+const dg=(c,n,a,b)=>['Dry','Gravy'].forEach(k=>put(c,`${n} ${k} 6 Pc:${a};${n} ${k} 10 Pc:${b}`));
+['Chilli Paneer Delight','Paneer Manchurian','Sanghai Schezwan Paneer'].forEach(n=>dg('Veg Starters',n,99,149));
+dg('Veg Starters','Veg Manchurian',79,139);
+['Crispy Chilli Chicken','Chicken Manchurian','Sanghai Schezwan Chicken'].forEach(n=>dg('Non-veg Starters',n,119,179));
+put('Non-veg Starters','Chicken Lollipop 5 Pc:169;Chicken Pepper Salt:179;Crispy Honey Pepper Chicken:179;Tai Pai Chicken:179');
+put('Biryani / Main Course','Aromatic Veg Biryani:89;Egg Biryani:99;Royal Chicken Biryani:119;Royal Chicken Biryani with Extra Curry:129;Royal Chicken Egg Biryani:149;Desi Chicken Curry 2 Pc:79;Desi Chicken Curry 4 Pc:139;Desi Chicken Curry 250 GM:159;Desi Chicken Curry 500 GM:219;Desi Chicken Curry 1 KG:429;Kadhai Chicken 2 Pc:99;Kadhai Chicken 4 Pc:179;Matar Paneer:99;Kadhai Paneer 6 Pc:99;Kadhai Paneer 10 Pc:149;Matar Mushroom:99;Kadhai Mushroom:99;Egg Curry 2 Pc:89;Egg Bhurji:59');
+put('Indian Curry Combos','Desi Rajma Rice Half:49;Desi Rajma Rice Full:79;Amritsari Chola Rice Half:49;Amritsari Chola Rice Full:79;Egg Curry Rice:119;Kadhai Paneer Rice:119;Matar Paneer Rice:119;Kadhai Mushroom Rice:119;Matar Mushroom Rice:119;Chicken Curry Rice:129;Karahi Chicken Rice:139');
+['Fried Rice','Hakka Noodles'].forEach(b=>{['Chilli Paneer Gravy','Paneer Manchurian Gravy','Veg Manchurian Gravy','Sanghai Schezwan Paneer'].forEach(x=>put('Chinese Veg Combo',`${b} + ${x}:129`));['Chilli Chicken','Chicken Manchurian','Sanghai Chicken'].forEach(x=>put('Chinese Non-veg Combo',`${b} + ${x} Gravy:149`))});
+put('Pizza','Onion Magic Pizza:99;Capsicum Crunch Pizza:99;Mushroom Magic Slice Pizza:99;Golden Corn Delight Pizza:99;Tomato Pizza:99;Veg Loaded Pizza:139;Paneer Loaded Pizza:149;Veg Exotic Pizza:179;Classic Chicken Pizza:139;Loaded Chicken Pizza:159;Exotic Chicken Pizza:189;Pizza Party Combo (4 + drink):379');
+put('Shakes','Cold Coffee Frappe:79');
+put('Maggi','Veg Campus Classic Maggi:49;Veg Fried Maggi:59;Veg Chilli Maggi:59;Veg Cheese Maggi:69;Egg Maggi:69');
+put('Rolls','Veggie Wrap Delight:69;Hot Egg Pocket:79;Paneer Delight Wrap:79;Chicken Power Roll:99;Chicken Egg Roll:119');
+put('Soups & Choupsey','Veg Manchow Soup:89;Veg Hot & Sour Soup:89;Chicken Manchow Soup:99;Chicken Hot & Sour Soup:99;Veg Choupsey:129;Chicken Choupsey:139');
+put('Quick Bites','Desi Masala Omlette:49;Salted Crunch Fries:69;Spicy Peri Crunch Fries:89');
+put('Sandwich','Classic Veg Bite Sandwich:89;Veggie Cheese Crush Sandwich:119;Classic Paneer Sandwich:119;Schezwan Paneer Grilled Sandwich:129;Paneer Peri Peri Grilled Sandwich:129;Classic Chicken Sandwich:129;Peri Peri Chicken Sandwich:149;Schezwan Chicken Sandwich:149');
+
+const $=id=>document.getElementById(id),el=(t,x)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;return e};
+let rates={},star=0,rows=[],db=null,dls=null;
+const storedTheme=localStorage.getItem('cafeTheme');
+if(storedTheme==='dark')document.documentElement.dataset.theme='dark';
+function updateThemeButton(){$('theme').textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾'}
+$('theme').onclick=()=>{const dark=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=dark?'light':'dark';localStorage.setItem('cafeTheme',dark?'light':'dark');updateThemeButton()};
+updateThemeButton();
+function btns(box,opts,cur,pick){box.replaceChildren(...opts.map(o=>{const b=el('button',o);b.className=cur()===o?'on':'';b.onclick=()=>{pick(o);btns(box,opts,cur,pick)};return b}),)}
+const stars=()=>btns($('stars'),['1★','2★','3★','4★','5★'],()=>star,v=>star=v);
+function items(){$('items').replaceChildren(...M[$('cat').value].map(([n,p])=>{const r=el('div'),d=el('div'),k=`${n} ₹${p}`;r.className='row';btns(d,['Sasta','Sahi','Mehnga'],()=>rates[k],v=>rates[k]===v?delete rates[k]:rates[k]=v);r.append(el('span',k),d);return r}))}
+Object.keys(M).forEach(c=>$('cat').append(el('option',c)));$('cat').onchange=items;items();stars();
+
+const HEAD=['Date','Naam','Rating','Item rate','Kami','Kya add karein'];
+const cells=r=>HEAD.map((_,i)=>String((r.c||[])[i]??''));
+function draw(){rows.sort((a,b)=>b.t-a.t);
+const tr=(a,t)=>{const r=el('tr');r.append(...a.map(x=>el(t,x)));return r};
+$('tb').replaceChildren(tr(HEAD,'th'),...rows.map(r=>tr(cells(r),'td')));
+const all=rows.map(r=>cells(r)[3]).join(', ');
+$('sum').textContent=`${rows.length} reviews. Rate votes: Sahi ${(all.match(/: Sahi/g)||[]).length}, Mehnga ${(all.match(/: Mehnga/g)||[]).length}, Sasta ${(all.match(/: Sasta/g)||[]).length}.`}
+function local(){try{rows=JSON.parse(localStorage.getItem('cafeReviews'))||[]}catch(e){}$('where').textContent='Reviews isi phone/browser mein save hain.';draw()}
+const ready=(async()=>{
+if(!window.claude){local();return}
+db=await claude.use('db');dls=await claude.use('downloads');
+if(!db){$('send').disabled=true;$('msg').textContent='Save abhi available nahi. Owner ke login wale phone par kholein.';return}
+db.collection('reviews').onSnapshot(s=>{rows=s.docs.map(d=>d.data());draw()},()=>$('where').textContent='Reviews load nahi hue.');
+})();
+$('send').onclick=async()=>{
+const name=$('nm').value.trim(),kami=$('kami').value.trim(),add=$('add').value.trim(),rt=Object.entries(rates).map(([k,v])=>`${k}: ${v}`).join(', ');
+if(!name){$('msg').textContent='Pehle apna naam likhein.';return}
+if(!star&&!rt&&!kami&&!add){$('msg').textContent='Rating ya koi raay bhi dein.';return}
+$('send').disabled=true;
+try{await ready;const r={t:Date.now(),c:[new Date().toLocaleDateString('en-IN'),name,star||'',rt,kami,add]};
+if(db)await db.collection('reviews').doc('r'+r.t+Math.random().toString(36).slice(2,6)).set(r);
+else if(!window.claude){const n=[r,...rows];localStorage.setItem('cafeReviews',JSON.stringify(n));rows=n;draw()}
+else throw 0;
+rates={};star=0;['nm','kami','add'].forEach(i=>$(i).value='');items();stars();$('msg').textContent='Dhanyavaad! Aapka review save ho gaya.'}
+catch(e){$('msg').textContent='Review save nahi hua. Dobara koshish karein.'}
+$('send').disabled=false};
+$('dl').onclick=()=>{
+const pdfText=v=>String(v).normalize('NFKD').replace(/[^\x20-\x7E]/g,'?').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+const wrap=(text,max=92)=>{const words=pdfText(text).split(/\s+/),lines=[];let line='';words.forEach(w=>{const next=line?line+' '+w:w;if(next.length<=max)line=next;else{if(line)lines.push(line);line=w}});if(line)lines.push(line);return lines.length?lines:['']};
+const lines=['KIPM Cafe - Menu Reviews',''];
+rows.forEach((r,i)=>{lines.push(`Review ${i+1}`,...HEAD.flatMap((h,n)=>wrap(`${h}: ${cells(r)[n]}`,92)));lines.push('')});
+if(!rows.length)lines.push('No reviews found.');
+const pages=[],size=48;
+for(let i=0;i<lines.length;i+=size)pages.push(lines.slice(i,i+size));
+if(!pages.length)pages.push(['KIPM Cafe - Menu Reviews']);
+const enc=new TextEncoder(),byteLength=s=>enc.encode(s).length;
+const objects=['','<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [] /Count 0 >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+const pageIds=[];
+pages.forEach((p,i)=>{
+const pageId=4+i*2,contentId=pageId+1;pageIds.push(pageId);
+objects[pageId]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>`;
+const stream=['BT','/F1 10 Tf','50 800 Td','14 TL'];
+p.forEach(line=>stream.push(`(${pdfText(line)}) Tj`,`T*`));stream.push('ET');
+const data=stream.join('\n'),length=byteLength(data);
+objects[contentId]=`<< /Length ${length} >>\nstream\n${data}\nendstream`;
+});
+objects[2]=`<< /Type /Pages /Kids [${pageIds.map(id=>id+' 0 R').join(' ')}] /Count ${pages.length} >>`;
+let pdf='%PDF-1.4\n',offsets=[0];
+for(let i=1;i<objects.length;i++){offsets[i]=byteLength(pdf);pdf+=`${i} 0 obj\n${objects[i]||''}\nendobj\n`}
+const xref=byteLength(pdf),count=objects.length;
+pdf+='xref\n0 '+count+'\n0000000000 65535 f \n';
+for(let i=1;i<count;i++)pdf+=`${String(offsets[i]).padStart(10,'0')} 00000 n \n`;
+pdf+=`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+try{const a=el('a');a.href=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));a.download='kipm-cafe-reviews.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);$('where').textContent='PDF download ho gaya.'}
+catch(e){$('where').textContent='PDF download nahi hua.'}};
+const ADMIN_PIN='5134';
+const tab=l=>{$('lock').hidden=!l;$('list').hidden=true;$('form').hidden=l;$('pin').value='';$('err').textContent='';$('t1').className=l?'':'on';$('t2').className=l?'on':''};
+$('open').onclick=()=>{if($('pin').value!==ADMIN_PIN){$('err').textContent='Galat PIN.';return}$('pin').value='';$('lock').hidden=true;$('list').hidden=false};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('list').hidden)tab(false)});
+$('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);
+</script>
+</body>
+</html>
