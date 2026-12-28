@@ -71,6 +71,7 @@ th{background:var(--ac);color:var(--on)}
 <section id="list" hidden>
 <p id="sum"></p>
 <div class="scroll"><table id="tb"></table></div>
+<button class="go" id="clear" type="button" style="background:var(--danger);border-color:var(--danger)">Sab reviews delete karein</button>
 <button class="go" id="dl">Normal PDF download karein</button>
 <p id="where" class="status"></p>
 </section>
@@ -114,15 +115,35 @@ const HEAD=['Date','Naam','Rating','Item rate','Kami','Kya add karein'];
 const cells=r=>HEAD.map((_,i)=>String((r.c||[])[i]??''));
 function draw(){rows.sort((a,b)=>b.t-a.t);
 const tr=(a,t)=>{const r=el('tr');r.append(...a.map(x=>el(t,x)));return r};
-$('tb').replaceChildren(tr(HEAD,'th'),...rows.map(r=>tr(cells(r),'td')));
+const tableRows=[tr(HEAD.concat('Action'),'th')];
+rows.forEach(r=>{
+ const cellsRow=cells(r).map(x=>el('td',x));
+ const action=el('td'), button=el('button','Delete');
+ button.type='button';
+ button.style.color='var(--danger)';
+ button.onclick=()=>deleteReview(r,i);
+ action.append(button); cellsRow.push(action);
+ const trEl=el('tr');trEl.append(...cellsRow);tableRows.push(trEl);
+});
+$('tb').replaceChildren(...tableRows);
 const all=rows.map(r=>cells(r)[3]).join(', ');
 $('sum').textContent=`${rows.length} reviews. Rate votes: Sahi ${(all.match(/: Sahi/g)||[]).length}, Mehnga ${(all.match(/: Mehnga/g)||[]).length}, Sasta ${(all.match(/: Sasta/g)||[]).length}.`}
+async function deleteReview(r,index){
+ if(!confirm('Is review ko delete karna hai?'))return;
+ try{
+  await ready;
+  if(db&&r._id)await db.collection('reviews').doc(r._id).delete();
+  else if(!window.claude){rows=rows.filter(x=>x!==r);localStorage.setItem('cafeReviews',JSON.stringify(rows));draw();}
+  else return;
+  $('where').textContent='Review delete ho gaya.';
+ }catch(e){$('where').textContent='Review delete nahi hua.'}
+}
 function local(){try{rows=JSON.parse(localStorage.getItem('cafeReviews'))||[]}catch(e){}$('where').textContent='Reviews isi phone/browser mein save hain.';draw()}
 const ready=(async()=>{
 if(!window.claude){local();return}
 db=await claude.use('db');dls=await claude.use('downloads');
 if(!db){$('send').disabled=true;$('msg').textContent='Save abhi available nahi. Owner ke login wale phone par kholein.';return}
-db.collection('reviews').onSnapshot(s=>{rows=s.docs.map(d=>d.data());draw()},()=>$('where').textContent='Reviews load nahi hue.');
+db.collection('reviews').onSnapshot(s=>{rows=s.docs.map(d=>({...d.data(),_id:d.id}));draw()},()=>$('where').textContent='Reviews load nahi hue.');
 })();
 $('send').onclick=async()=>{
 const name=$('nm').value.trim(),kami=$('kami').value.trim(),add=$('add').value.trim(),rt=Object.entries(rates).map(([k,v])=>`${k}: ${v}`).join(', ');
@@ -168,6 +189,17 @@ catch(e){$('where').textContent='PDF download nahi hua.'}};
 const ADMIN_PIN='5134';
 const tab=l=>{$('lock').hidden=!l;$('list').hidden=true;$('form').hidden=l;$('pin').value='';$('err').textContent='';$('t1').className=l?'':'on';$('t2').className=l?'on':''};
 $('open').onclick=()=>{if($('pin').value!==ADMIN_PIN){$('err').textContent='Galat PIN.';return}$('pin').value='';$('lock').hidden=true;$('list').hidden=false};
+$('clear').onclick=async()=>{
+ if(!rows.length){$('where').textContent='Koi review delete karne ke liye available nahi.';return}
+ if(!confirm('Sab reviews permanently delete karni hain?'))return;
+ try{
+  await ready;
+  if(db){await Promise.all(rows.filter(r=>r._id).map(r=>db.collection('reviews').doc(r._id).delete()));}
+  else if(!window.claude){localStorage.removeItem('cafeReviews');rows=[];draw();}
+  else return;
+  $('where').textContent='Sab reviews delete ho gayi.';
+ }catch(e){$('where').textContent='Reviews delete nahi hui.'}
+};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('list').hidden)tab(false)});
 $('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);
 </script>
